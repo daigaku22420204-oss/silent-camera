@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="無音カメラ">
+<title>無音カメラ</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23111'/%3E%3Ccircle cx='50' cy='52' r='22' fill='none' stroke='%23fff' stroke-width='7'/%3E%3Crect x='30' y='18' width='22' height='10' rx='3' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23111'/%3E%3Ccircle cx='50' cy='52' r='22' fill='none' stroke='%23fff' stroke-width='7'/%3E%3Crect x='30' y='18' width='22' height='10' rx='3' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+  :root { --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px); --accent: #ffd60a; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; background: #000; color: #fff; overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+
+  #app { position: fixed; inset: 0; display: flex; flex-direction: column; }
+  #top { padding: calc(var(--safe-t) + 8px) 12px 8px; display: flex; gap: 6px; justify-content: space-between; align-items: center; z-index: 5; }
+  .pill { min-width: 44px; height: 36px; padding: 0 12px; border-radius: 18px; background: rgba(255,255,255,.12);
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+  .pill.on { background: var(--accent); color: #000; }
+  .pill:disabled { opacity: .3; }
+
+  #stage { position: relative; flex: 1; overflow: hidden; touch-action: none; }
+  #vbox { position: absolute; overflow: hidden; }
+  #video { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: center; }
+  #video.mirror { transform: scaleX(-1); }
+  #grid { position: absolute; inset: 0; pointer-events: none; display: none; }
+  #grid i { position: absolute; background: rgba(255,255,255,.45); }
+  #grid.show { display: block; }
+  #flashfx { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .18s; }
+  #flashfx.pop { opacity: .55; transition: none; }
+  #count { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; font-size: 120px; font-weight: 200; text-shadow: 0 2px 20px rgba(0,0,0,.6); pointer-events: none; }
+  #zoomlabel { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); }
+  #toast { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 8px 14px; border-radius: 16px; font-size: 13px; opacity: 0; transition: opacity .25s; pointer-events: none; white-space: nowrap; }
+  #toast.show { opacity: 1; }
+  #burstn { position: absolute; left: 50%; top: 50px; transform: translateX(-50%); background: var(--accent); color: #000; font-weight: 700; padding: 4px 14px; border-radius: 14px; display: none; font-variant-numeric: tabular-nums; }
+  #focusring { position: absolute; width: 70px; height: 70px; border: 1.5px solid var(--accent); border-radius: 4px; pointer-events: none; opacity: 0; transform: translate(-50%,-50%) scale(1.3); transition: transform .2s, opacity .4s .5s; }
+  #focusring.show { opacity: 1; transform: translate(-50%,-50%) scale(1); transition: transform .2s, opacity 0s; }
+
+  #start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: #000; z-index: 3; }
+  #start p { margin: 0; color: #aaa; font-size: 14px; line-height: 1.7; max-width: 340px; }
+  #start .big { background: var(--accent); color: #000; font-weight: 700; padding: 14px 32px; border-radius: 28px; font-size: 16px; }
+
+  #bottom { padding: 10px 20px calc(var(--safe-b) + 16px); z-index: 5; }
+  #exposure { display: none; align-items: center; gap: 8px; justify-content: center; margin-bottom: 8px; font-size: 12px; color: #ccc; }
+  #exposure.show { display: flex; }
+  #exposure input { width: 60%; accent-color: var(--accent); }
+  #modes { display: flex; justify-content: center; gap: 22px; margin-bottom: 12px; font-size: 13px; font-weight: 600; letter-spacing: .04em; }
+  #modes button { color: #888; padding: 4px 2px; }
+  #modes button.on { color: var(--accent); }
+  #controls { display: flex; align-items: center; justify-content: space-between; }
+  #thumb { width: 54px; height: 54px; border-radius: 10px; background: #222 center/cover no-repeat; border: 2px solid #fff3; position: relative; }
+  #thumb span { position: absolute; right: -6px; top: -6px; background: #fff; color: #000; font-size: 11px; font-weight: 700; min-width: 20px; height: 20px; border-radius: 10px; padding: 0 5px; display: flex; align-items: center; justify-content: center; }
+  #shutter { width: 78px; height: 78px; border-radius: 50%; border: 4px solid #fff; padding: 4px; }
+  #shutter i { display: block; width: 100%; height: 100%; border-radius: 50%; background: #fff; transition: transform .08s, background .2s; }
+  #shutter:active i, #shutter.hold i { transform: scale(.86); }
+  #shutter.burst i { background: var(--accent); }
+  #shutter.rec i { background: #ff3b30; border-radius: 8px; transform: scale(.55); }
+  #flip { width: 54px; height: 54px; border-radius: 50%; background: rgba(255,255,255,.12); display: flex; align-items: center; justify-content: center; }
+  #hint { text-align: center; font-size: 11px; color: #777; margin-top: 8px; min-height: 14px; }
+
+  /* gallery */
+  #gallery { position: fixed; inset: 0; background: #0b0b0b; z-index: 20; display: none; flex-direction: column; }
+  #gallery.show { display: flex; }
+  #gbar { padding: calc(var(--safe-t) + 8px) 12px 8px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #222; flex-wrap: wrap; }
+  #gbar h2 { margin: 0 auto 0 4px; font-size: 16px; }
+  #ginfo { padding: 6px 14px; font-size: 11px; color: #888; }
+  #grid2 { flex: 1; overflow-y: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 2px; padding: 2px 2px calc(var(--safe-b) + 80px); align-content: start; -webkit-overflow-scrolling: touch; }
+  .cell { position: relative; aspect-ratio: 1; background: #1a1a1a center/cover no-repeat; }
+  .cell.sel::after { content: "✓"; position: absolute; right: 5px; bottom: 5px; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #000; font-weight: 800; display: flex; align-items: center; justify-content: center; font-size: 14px; }
+  .cell.sel { outline: 3px solid var(--accent); outline-offset: -3px; }
+  .cell .dur { position: absolute; left: 5px; bottom: 5px; font-size: 11px; background: rgba(0,0,0,.6); padding: 1px 5px; border-radius: 4px; }
+  #gactions { position: absolute; left: 0; right: 0; bottom: 0; padding: 10px 12px calc(var(--safe-b) + 12px); background: linear-gradient(transparent, #000 40%); display: flex; gap: 8px; justify-content: center; }
+  #gactions .pill { height: 44px; border-radius: 22px; padding: 0 16px; font-size: 14px; }
+  .pill.danger { background: #ff3b30; color: #fff; }
+  .empty { grid-column: 1/-1; text-align: center; color: #666; padding: 60px 0; font-size: 14px; }
+
+  /* viewer */
+  #viewer { position: fixed; inset: 0; background: #000; z-index: 30; display: none; flex-direction: column; }
+  #viewer.show { display: flex; }
+  #vbar { padding: calc(var(--safe-t) + 8px) 12px 8px; display: flex; gap: 6px; align-items: center; }
+  #vbar .meta { margin-right: auto; font-size: 12px; color: #aaa; }
+  #vbody { flex: 1; position: relative; touch-action: pan-y; }
+  #vbody img, #vbody video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+  #vfoot { padding: 10px 12px calc(var(--safe-b) + 14px); display: flex; gap: 8px; justify-content: center; }
+  #vfoot .pill { height: 44px; border-radius: 22px; padding: 0 18px; font-size: 14px; }
+
+  #settings { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.6); display: none; align-items: flex-end; }
+  #settings.show { display: flex; }
+  #sheet { width: 100%; max-height: 85%; overflow-y: auto; background: #1c1c1e; border-radius: 16px 16px 0 0; padding: 18px 18px calc(var(--safe-b) + 20px); }
+  #sheet h3 { margin: 0 0 12px; font-size: 16px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid #2c2c2e; font-size: 14px; }
+  .row small { display: block; color: #888; font-size: 11px; margin-top: 2px; }
+  .row select { background: #2c2c2e; color: #fff; border: 0; border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; }
+  .sw { position: relative; width: 50px; height: 30px; flex: none; }
+  .sw input { opacity: 0; width: 0; height: 0; }
+  .sw span { position: absolute; inset: 0; background: #3a3a3c; border-radius: 15px; transition: .2s; }
+  .sw span::after { content: ""; position: absolute; left: 2px; top: 2px; width: 26px; height: 26px; background: #fff; border-radius: 50%; transition: .2s; }
+  .sw input:checked + span { background: #34c759; }
+  .sw input:checked + span::after { transform: translateX(20px); }
+  #sheet .note { color: #888; font-size: 12px; line-height: 1.7; margin-top: 14px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <button class="pill" id="btnTorch" title="ライト" disabled>⚡ オフ</button>
+    <button class="pill" id="btnTimer" title="タイマー">⏱ オフ</button>
+    <button class="pill" id="btnRatio" title="比率">4:3</button>
+    <button class="pill" id="btnGrid" title="グリッド">#</button>
+    <button class="pill" id="btnSettings" title="設定">⚙︎</button>
+  </div>
+
+  <div id="stage">
+    <div id="vbox"><video id="video" playsinline muted autoplay></video><div id="grid"><i style="left:33.33%;top:0;bottom:0;width:1px"></i><i style="left:66.66%;top:0;bottom:0;width:1px"></i><i style="top:33.33%;left:0;right:0;height:1px"></i><i style="top:66.66%;left:0;right:0;height:1px"></i></div></div>
+    <div id="focusring"></div>
+    <div id="flashfx"></div>
+    <div id="count"></div>
+    <div id="burstn">0</div>
+    <div id="toast"></div>
+    <button class="pill" id="zoomlabel">1.0×</button>
+    <div id="start">
+      <div style="font-size:44px">📷</div>
+      <div style="font-size:20px;font-weight:700">無音カメラ</div>
+      <p>シャッター音なしで、好きなだけ撮影できます。写真は端末の中だけに保存され、外部には送信されません。</p>
+      <button class="big" id="btnStart">カメラを起動</button>
+      <p id="startErr" style="color:#ff6b6b"></p>
+    </div>
+  </div>
+
+  <div id="bottom">
+    <div id="exposure"><span>明るさ</span><input type="range" id="expo" min="-2" max="2" step="0.1" value="0"><span id="expoV">0</span></div>
+    <div id="modes">
+      <button data-mode="photo" class="on">写真</button>
+      <button data-mode="burst">連写</button>
+      <button data-mode="video">ビデオ</button>
+    </div>
+    <div id="controls">
+      <button id="thumb" title="ギャラリー"><span id="countBadge" style="display:none">0</span></button>
+      <button id="shutter" title="撮影"><i></i></button>
+      <button id="flip" title="カメラ切り替え">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h3l2-3h8l2 3h3v12H3z"/><path d="M9 13.5a3 3 0 0 0 5.6 1.5M15 12.5A3 3 0 0 0 9.4 11"/><path d="M14.6 15l.4 1.6 1.4-.9M9.4 11l-.4-1.6-1.4.9"/></svg>
+      </button>
+    </div>
+    <div id="hint"></div>
+  </div>
+</div>
+
+<div id="gallery">
+  <div id="gbar">
+    <button class="pill" id="gClose">← 戻る</button>
+    <h2>ギャラリー</h2>
+    <button class="pill" id="gSelAll">すべて選択</button>
+    <button class="pill" id="gSelMode">選択</button>
+  </div>
+  <div id="ginfo"></div>
+  <div id="grid2"></div>
+  <div id="gactions">
+    <button class="pill" id="gShare">共有 / 写真に保存</button>
+    <button class="pill" id="gZip">まとめてDL(zip)</button>
+    <button class="pill danger" id="gDel">削除</button>
+  </div>
+</div>
+
+<div id="viewer">
+  <div id="vbar">
+    <button class="pill" id="vClose">← 戻る</button>
+    <span class="meta" id="vMeta"></span>
+  </div>
+  <div id="vbody"></div>
+  <div id="vfoot">
+    <button class="pill" id="vPrev">‹</button>
+    <button class="pill" id="vShare">共有 / 保存</button>
+    <button class="pill" id="vDl">ダウンロード</button>
+    <button class="pill danger" id="vDel">削除</button>
+    <button class="pill" id="vNext">›</button>
+  </div>
+</div>
+
+<div id="settings">
+  <div id="sheet">
+    <h3>設定</h3>
+    <div class="row"><div>画質<small>高いほどきれい・容量大</small></div>
+      <select id="sQuality"><option value="0.98">最高</option><option value="0.92" selected>高</option><option value="0.85">標準</option><option value="0.7">省容量</option></select></div>
+    <div class="row"><div>カメラ解像度<small>端末が対応する範囲で最大を要求</small></div>
+      <select id="sRes"><option value="4096">最大</option><option value="1920">フルHD</option><option value="1280">HD（軽い）</option></select></div>
+    <div class="row"><div>連写の速さ</div>
+      <select id="sBurst"><option value="100">速い（約10枚/秒）</option><option value="200" selected>ふつう（約5枚/秒）</option><option value="500">ゆっくり（2枚/秒）</option></select></div>
+    <div class="row"><div>インカメラを左右反転して保存<small>オフ＝実際の見え方（文字が正しく読める）</small></div><label class="sw"><input type="checkbox" id="sMirrorSave" checked><span></span></label></div>
+    <div class="row"><div>ビデオに音声を録る<small>オフなら完全無音の動画</small></div><label class="sw"><input type="checkbox" id="sAudio"><span></span></label></div>
+    <div class="row"><div>撮影時に画面を光らせる</div><label class="sw"><input type="checkbox" id="sFlashFx" checked><span></span></label></div>
+    <div class="row"><div>撮影時に振動（Androidのみ）<small>振動のかすかな音が出ることがあります</small></div><label class="sw"><input type="checkbox" id="sVibe"><span></span></label></div>
+    <div class="row"><div>撮影時に自動で端末へ保存<small>ブラウザのダウンロードに1枚ずつ保存</small></div><label class="sw"><input type="checkbox" id="sAutoDl"><span></span></label></div>
+    <div class="note">
+      ・写真はこのブラウザ内（IndexedDB）に保存されます。枚数の上限はなく、端末の空き容量まで撮れます。<br>
+      ・「共有 / 写真に保存」から iPhone の写真アプリやAndroidのギャラリーに保存できます。大事な写真は早めに端末へ保存してください（ブラウザのデータを消すと消えます）。<br>
+      ・音量ボタンでのシャッターはブラウザの制限で使えません。<br>
+      ・他人を無断で撮影したり、盗撮に使うことは法律で禁じられています。マナーを守って使いましょう。
+    </div>
+    <div style="text-align:center;margin-top:16px"><button class="pill" id="sClose" style="height:44px;padding:0 30px">閉じる</button></div>
+  </div>
+</div>
+
+<canvas id="cv" style="display:none"></canvas>
+
+<script>
+(() => {
+'use strict';
+const $ = id => document.getElementById(id);
+const video = $('video'), cv = $('cv'), stageEl = $('stage');
+
+// ---------- settings ----------
+const LS = 'silentcam.v1';
+const defaults = { quality: '0.92', res: '4096', burst: '200', mirrorSave: true, audio: false, flashFx: true, vibe: false, autoDl: false, ratio: '4:3', grid: false, timer: 0, facing: 'environment' };
+const S = Object.assign({}, defaults, JSON.parse(localStorage.getItem(LS) || '{}'));
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+
+// ---------- IndexedDB ----------
+let db;
+function openDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('silentcam', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('media', { keyPath: 'id', autoIncrement: true });
+      d.createObjectStore('thumbs', { keyPath: 'id' });
+    };
+    r.onsuccess = () => { db = r.result; res(); };
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(stores, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = db.transaction(stores, mode);
+    let out;
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+    t.onabort = () => rej(t.error);
+    out = fn(t);
+  });
+}
+async function addMedia(blob, thumb, extra) {
+  let id;
+  await tx(['media', 'thumbs'], 'readwrite', t => {
+    const req = t.objectStore('media').add(Object.assign({ blob, type: blob.type, time: Date.now() }, extra));
+    req.onsuccess = () => { id = req.result; t.objectStore('thumbs').put({ id, thumb, video: blob.type.startsWith('video'), dur: extra && extra.dur }); };
+  });
+  return id;
+}
+const getMedia = id => tx(['media'], 'readonly', t => { const r = t.objectStore('media').get(id); return r; }).then(r => r.result);
+function listThumbs() {
+  return new Promise((res, rej) => {
+    const out = [];
+    const t = db.transaction(['thumbs', 'media'], 'readonly');
+    // metadata without loading blobs: use thumbs store + keys
+    const r = t.objectStore('thumbs').openCursor(null, 'prev');
+    r.onsuccess = () => { const c = r.result; if (c) { out.push(c.value); c.continue(); } };
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+  });
+}
+const delMedia = ids => tx(['media', 'thumbs'], 'readwrite', t => { for (const id of ids) { t.objectStore('media').delete(id); t.objectStore('thumbs').delete(id); } });
+const countMedia = () => tx(['thumbs'], 'readonly', t => t.objectStore('thumbs').count()).then(r => r.result);
+
+// ---------- UI helpers ----------
+let toastT;
+function toast(msg, ms = 1800) {
+  const el = $('toast'); el.textContent = msg; el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms);
+}
+const fmtTime = t => { const d = new Date(t); const p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`; };
+const extOf = type => type.includes('png') ? 'png' : type.includes('mp4') ? 'mp4' : type.includes('webm') ? 'webm' : type.includes('quicktime') ? 'mov' : 'jpg';
+const fileName = (m, i = '') => `IMG_${fmtTime(m.time)}${m.seq ? '_' + String(m.seq).padStart(3, '0') : ''}${i}.${extOf(m.type)}`;
+const fmtBytes = b => b > 1e9 ? (b / 1e9).toFixed(1) + 'GB' : b > 1e6 ? (b / 1e6).toFixed(0) + 'MB' : (b / 1e3).toFixed(0) + 'KB';
+
+// ---------- camera ----------
+let stream = null, track = null, caps = {}, torchOn = false, zoom = 1, digitalZoom = 1, hwZoom = false;
+let mode = 'photo';
+
+async function startCamera() {
+  stopCamera();
+  const r = +S.res;
+  const constraints = {
+    audio: false,
+    video: {
+      facingMode: { ideal: S.facing },
+      width: { ideal: r }, height: { ideal: r * 3 / 4 }
+    }
+  };
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(constraints);
+  } catch (e) {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: S.facing }, audio: false });
+  }
+  track = stream.getVideoTracks()[0];
+  video.srcObject = stream;
+  await video.play().catch(() => {});
+  caps = (track.getCapabilities && track.getCapabilities()) || {};
+  const st = (track.getSettings && track.getSettings()) || {};
+  // mirror preview for front cam
+  const isFront = st.facingMode ? st.facingMode === 'user' : S.facing === 'user';
+  video.classList.toggle('mirror', isFront);
+  // torch
+  torchOn = false;
+  $('btnTorch').disabled = !caps.torch;
+  updateTorchBtn();
+  // zoom
+  hwZoom = !!caps.zoom;
+  zoom = 1; digitalZoom = 1; applyZoom();
+  // exposure
+  if (caps.exposureCompensation) {
+    const ex = $('expo');
+    ex.min = caps.exposureCompensation.min; ex.max = caps.exposureCompensation.max;
+    ex.step = caps.exposureCompensation.step || 0.1; ex.value = st.exposureCompensation || 0;
+    $('expoV').textContent = (+ex.value).toFixed(1);
+    $('exposure').classList.add('show');
+  } else $('exposure').classList.remove('show');
+  layout();
+  $('start').style.display = 'none';
+  requestWakeLock();
+}
+function stopCamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null; track = null;
+}
+
+// layout: preview box shows exactly the area that will be saved
+function ratioValue() { return S.ratio === '1:1' ? 1 : S.ratio === '16:9' ? 16 / 9 : 4 / 3; }
+function layout() {
+  $('btnRatio').textContent = S.ratio;
+  const W = stageEl.clientWidth, H = stageEl.clientHeight;
+  const vw = video.videoWidth || 3, vh = video.videoHeight || 4;
+  const c = cropRect(vw, vh, 1);
+  const a = c.w / c.h;
+  let bw = W, bh = W / a;
+  if (bh > H) { bh = H; bw = H * a; }
+  Object.assign($('vbox').style, { left: (W - bw) / 2 + 'px', top: (H - bh) / 2 + 'px', width: bw + 'px', height: bh + 'px' });
+}
+// crop rect within the video frame (aspect ratio + digital zoom), always centered
+function cropRect(vw, vh, dz) {
+  const portrait = stageEl.clientHeight > stageEl.clientWidth;
+  const a = ratioValue();
+  const target = portrait ? 1 / a : a;
+  let w = vw, h = vh;
+  if (vw / vh > target) w = vh * target; else h = vw / target;
+  w /= dz; h /= dz;
+  return { x: (vw - w) / 2, y: (vh - h) / 2, w, h };
+}
+video.addEventListener('loadedmetadata', layout);
+video.addEventListener('resize', layout);
+window.addEventListener('resize', () => setTimeout(layout, 100));
+
+// zoom
+function applyZoom() {
+  if (hwZoom && caps.zoom) {
+    const z = Math.min(caps.zoom.max, Math.max(caps.zoom.min, zoom));
+    track.applyConstraints({ advanced: [{ zoom: z }] }).catch(() => {});
+    digitalZoom = 1;
+    video.style.scale = '';
+  } else {
+    digitalZoom = Math.min(8, Math.max(1, zoom));
+    video.style.scale = digitalZoom;
+  }
+  $('zoomlabel').textContent = zoom.toFixed(1) + '×';
+}
+function maxZoom() { return hwZoom && caps.zoom ? caps.zoom.max : 8; }
+function minZoom() { return hwZoom && caps.zoom ? Math.max(caps.zoom.min, 0.5) : 1; }
+$('zoomlabel').onclick = () => {
+  const steps = [minZoom(), 1, 2, 3, 5].filter((v, i, a) => v >= minZoom() && v <= maxZoom() && a.indexOf(v) === i);
+  const next = steps.find(s => s > zoom + 0.05);
+  zoom = next === undefined ? steps[0] : next; applyZoom();
+};
+// pinch zoom + tap focus
+let pinch = null;
+stageEl.addEventListener('touchstart', e => {
+  if (e.touches.length === 2) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    pinch = { d, z: zoom };
+  }
+}, { passive: true });
+stageEl.addEventListener('touchmove', e => {
+  if (pinch && e.touches.length === 2) {
+    const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+    zoom = Math.min(maxZoom(), Math.max(minZoom(), pinch.z * d / pinch.d));
+    applyZoom();
+  }
+}, { passive: true });
+stageEl.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
+stageEl.addEventListener('click', e => {
+  if (e.target !== stageEl && e.target !== video && e.target.id !== 'vbox') return;
+  if (!track) return;
+  const r = stageEl.getBoundingClientRect();
+  const ring = $('focusring');
+  ring.style.left = (e.clientX - r.left) + 'px'; ring.style.top = (e.clientY - r.top) + 'px';
+  ring.classList.remove('show'); void ring.offsetWidth; ring.classList.add('show');
+  setTimeout(() => ring.classList.remove('show'), 700);
+  if (caps.pointsOfInterest || (caps.focusMode && caps.focusMode.includes('single-shot'))) {
+    const vr = video.getBoundingClientRect();
+    let x = (e.clientX - vr.left) / vr.width, y = (e.clientY - vr.top) / vr.height;
+    if (video.classList.contains('mirror')) x = 1 - x;
+    const adv = {};
+    if (caps.pointsOfInterest) adv.pointsOfInterest = [{ x, y }];
+    if (caps.focusMode && caps.focusMode.includes('single-shot')) adv.focusMode = 'single-shot';
+    track.applyConstraints({ advanced: [adv] }).catch(() => {});
+  }
+});
+$('expo').oninput = e => {
+  $('expoV').textContent = (+e.target.value).toFixed(1);
+  track && track.applyConstraints({ advanced: [{ exposureCompensation: +e.target.value }] }).catch(() => {});
+};
+
+// torch
+function updateTorchBtn() { const b = $('btnTorch'); b.textContent = torchOn ? '⚡ オン' : '⚡ オフ'; b.classList.toggle('on', torchOn); }
+$('btnTorch').onclick = () => {
+  if (!track || !caps.torch) return;
+  torchOn = !torchOn;
+  track.applyConstraints({ advanced: [{ torch: torchOn }] }).catch(() => { torchOn = false; updateTorchBtn(); toast('ライトを使えません'); });
+  updateTorchBtn();
+};
+
+// ---------- capture ----------
+function captureFrame() {
+  const vw = video.videoWidth, vh = video.videoHeight;
+  if (!vw) return null;
+  const c = cropRect(vw, vh, digitalZoom);
+  cv.width = Math.round(c.w); cv.height = Math.round(c.h);
+  const ctx = cv.getContext('2d');
+  const mirror = video.classList.contains('mirror') && S.mirrorSave;
+  ctx.save();
+  if (mirror) { ctx.translate(cv.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(video, c.x, c.y, c.w, c.h, 0, 0, cv.width, cv.height);
+  ctx.restore();
+  // thumbnail
+  const t = document.createElement('canvas');
+  const ts = 200, k = ts / Math.max(cv.width, cv.height);
+  t.width = Math.round(cv.width * k); t.height = Math.round(cv.height * k);
+  t.getContext('2d').drawImage(cv, 0, 0, t.width, t.height);
+  const thumb = t.toDataURL('image/jpeg', 0.7);
+  const q = +S.quality;
+  return new Promise(res => cv.toBlob(b => res({ blob: b, thumb, w: cv.width, h: cv.height }), 'image/jpeg', q));
+}
+function feedback() {
+  if (S.flashFx) { const f = $('flashfx'); f.classList.add('pop'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('pop'))); }
+  if (S.vibe && navigator.vibrate) navigator.vibrate(15);
+}
+let pending = 0;
+async function shoot(seq) {
+  const p = captureFrame();
+  if (!p) return;
+  feedback();
+  pending++;
+  try {
+    const { blob, thumb, w, h } = await p;
+    const extra = { w, h };
+    if (seq) extra.seq = seq;
+    const id = await addMedia(blob, thumb, extra);
+    if (S.autoDl) download(blob, fileName({ time: Date.now(), type: blob.type, seq }));
+    setThumb(thumb); bumpCount(1);
+    return id;
+  } catch (e) {
+    toast('保存できませんでした（容量不足？）', 3000);
+  } finally { pending--; }
+}
+
+// timer
+async function countdown() {
+  if (!S.timer) return true;
+  const el = $('count'); el.style.display = 'flex';
+  for (let i = S.timer; i > 0; i--) {
+    if (cancelCount) { el.style.display = 'none'; return false; }
+    el.textContent = i; await new Promise(r => setTimeout(r, 1000));
+  }
+  el.style.display = 'none';
+  return !cancelCount;
+}
+let cancelCount = false, counting = false;
+
+// burst
+let bursting = false, burstTimer = null, burstN = 0;
+function startBurst() {
+  if (bursting) return;
+  bursting = true; burstN = 0;
+  $('shutter').classList.add('hold');
+  $('burstn').style.display = 'block'; $('burstn').textContent = '0';
+  const tick = () => {
+    if (!bursting) return;
+    if (pending < 6) { burstN++; $('burstn').textContent = burstN; shoot(burstN); }
+    burstTimer = setTimeout(tick, +S.burst);
+  };
+  tick();
+}
+function stopBurst() {
+  if (!bursting) return;
+  bursting = false; clearTimeout(burstTimer);
+  $('shutter').classList.remove('hold');
+  setTimeout(() => { $('burstn').style.display = 'none'; }, 800);
+  if (burstN) toast(`${burstN}枚 連写しました`);
+}
+
+// video
+let recorder = null, recChunks = [], recStart = 0, recTimer = null, audioStream = null;
+function pickMime() {
+  const list = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return list.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+}
+async function startRec() {
+  if (!stream) return;
+  let rs = new MediaStream([track]);
+  if (S.audio) {
+    try {
+      audioStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      rs = new MediaStream([track, ...audioStream.getAudioTracks()]);
+    } catch (e) { toast('マイクを使えないので無音で録画します'); }
+  }
+  const mime = pickMime();
+  try { recorder = new MediaRecorder(rs, mime ? { mimeType: mime, videoBitsPerSecond: 8e6 } : undefined); }
+  catch (e) { toast('この端末はビデオ録画に対応していません'); return; }
+  recChunks = [];
+  recorder.ondataavailable = e => e.data.size && recChunks.push(e.data);
+  const rec = recorder;
+  recorder.onstop = async () => {
+    const type = (rec.mimeType || mime || 'video/webm').split(';')[0];
+    const blob = new Blob(recChunks, { type });
+    const dur = (Date.now() - recStart) / 1000;
+    if (audioStream) { audioStream.getTracks().forEach(t => t.stop()); audioStream = null; }
+    // thumbnail from current frame
+    const t = document.createElement('canvas');
+    const vw = video.videoWidth, vh = video.videoHeight, k = 240 / Math.max(vw, vh);
+    t.width = vw * k; t.height = vh * k;
+    t.getContext('2d').drawImage(video, 0, 0, t.width, t.height);
+    const thumb = t.toDataURL('image/jpeg', 0.7);
+    try { await addMedia(blob, thumb, { dur, w: vw, h: vh }); setThumb(thumb); bumpCount(1); toast('ビデオを保存しました'); }
+    catch (e) { toast('保存できませんでした（容量不足？）', 3000); }
+    if (S.autoDl) download(blob, fileName({ time: Date.now(), type }));
+  };
+  recorder.start(1000);
+  recStart = Date.now();
+  $('shutter').classList.add('rec');
+  $('burstn').style.display = 'block';
+  const upd = () => { const s = Math.floor((Date.now() - recStart) / 1000); $('burstn').textContent = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+  upd(); recTimer = setInterval(upd, 500);
+  lockUI(true);
+}
+function stopRec() {
+  if (!recorder) return;
+  recorder.stop(); recorder = null;
+  clearInterval(recTimer);
+  $('shutter').classList.remove('rec');
+  $('burstn').style.display = 'none';
+  lockUI(false);
+}
+function lockUI(b) { ['flip', 'thumb', 'btnRatio'].forEach(id => $(id).disabled = b); document.querySelectorAll('#modes button').forEach(x => x.disabled = b); }
+
+// shutter interactions
+const sh = $('shutter');
+let pressT = null, longPressBurst = false, suppressClick = false;
+sh.addEventListener('pointerdown', async e => {
+  e.preventDefault();
+  if (!stream) return;
+  if (counting) { cancelCount = true; return; }
+  if (mode === 'burst') {
+    if (S.timer) { counting = true; cancelCount = false; const ok = await countdown(); counting = false; if (ok) { startBurst(); setTimeout(stopBurst, 3000); } return; }
+    startBurst(); return;
+  }
+  if (mode === 'photo' && !S.timer) {
+    // long press in photo mode = burst
+    longPressBurst = false;
+    pressT = setTimeout(() => { longPressBurst = true; suppressClick = true; startBurst(); }, 450);
+  }
+});
+const release = async e => {
+  if (mode === 'burst') { if (!S.timer) stopBurst(); return; }
+  if (mode === 'photo') {
+    if (pressT) { clearTimeout(pressT); pressT = null; }
+    if (longPressBurst) { longPressBurst = false; stopBurst(); }
+  }
+};
+sh.addEventListener('pointerup', release);
+sh.addEventListener('pointercancel', release);
+sh.addEventListener('pointerleave', e => { if (bursting && !S.timer) release(e); });
+sh.addEventListener('contextmenu', e => e.preventDefault());
+sh.addEventListener('click', async () => {
+  if (!stream || bursting) return;
+  if (suppressClick) { suppressClick = false; return; }
+  if (mode === 'photo') {
+    if (counting) return;
+    if (S.timer) { counting = true; cancelCount = false; const ok = await countdown(); counting = false; if (!ok) { toast('タイマーを止めました'); return; } }
+    shoot();
+  } else if (mode === 'video') {
+    if (recorder) { stopRec(); return; }
+    if (counting) return;
+    if (S.timer) { counting = true; cancelCount = false; const ok = await countdown(); counting = false; if (!ok) return; }
+    startRec();
+  }
+});
+// keyboard (PC / bluetooth shutter remotes send Enter / Volume keys mapped to keys)
+document.addEventListener('keydown', e => {
+  if (!stream || $('gallery').classList.contains('show') || $('viewer').classList.contains('show') || $('settings').classList.contains('show')) return;
+  if ([' ', 'Enter', 'AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown'].includes(e.key)) {
+    e.preventDefault();
+    if (e.repeat) { if (mode !== 'video' && !bursting) startBurst(); return; }
+    sh.click();
+  }
+});
+document.addEventListener('keyup', e => { if (bursting && [' ', 'Enter', 'AudioVolumeUp', 'AudioVolumeDown', 'VolumeUp', 'VolumeDown'].includes(e.key)) stopBurst(); });
+
+// modes
+const hints = { photo: 'タップで撮影・長押しで連写', burst: '押している間ずっと連写', video: 'タップで録画開始／停止' };
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('#modes button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  sh.classList.toggle('burst', m === 'burst');
+  $('hint').textContent = hints[m] + (m === 'video' ? (S.audio ? '（音声あり）' : '（無音）') : '');
+}
+document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+// top buttons
+$('btnTimer').onclick = () => {
+  const seq = [0, 3, 10];
+  S.timer = seq[(seq.indexOf(S.timer) + 1) % seq.length]; save(); updTop();
+};
+$('btnRatio').onclick = () => {
+  const seq = ['4:3', '16:9', '1:1'];
+  S.ratio = seq[(seq.indexOf(S.ratio) + 1) % seq.length]; save(); layout(); applyZoom();
+};
+$('btnGrid').onclick = () => { S.grid = !S.grid; save(); updTop(); };
+function updTop() {
+  $('btnTimer').textContent = S.timer ? `⏱ ${S.timer}秒` : '⏱ オフ';
+  $('btnTimer').classList.toggle('on', !!S.timer);
+  $('btnGrid').classList.toggle('on', S.grid);
+  $('grid').classList.toggle('show', S.grid);
+}
+$('flip').onclick = async () => {
+  S.facing = S.facing === 'user' ? 'environment' : 'user'; save();
+  try { await startCamera(); } catch (e) { toast('カメラを切り替えられません'); }
+};
+
+// settings
+const sMap = { sQuality: 'quality', sRes: 'res', sBurst: 'burst', sMirrorSave: 'mirrorSave', sAudio: 'audio', sFlashFx: 'flashFx', sVibe: 'vibe', sAutoDl: 'autoDl' };
+for (const [id, key] of Object.entries(sMap)) {
+  const el = $(id);
+  if (el.type === 'checkbox') el.checked = !!S[key]; else el.value = S[key];
+  el.onchange = () => {
+    S[key] = el.type === 'checkbox' ? el.checked : el.value; save();
+    if (key === 'res' && stream) startCamera().catch(() => {});
+    setMode(mode);
+  };
+}
+$('btnSettings').onclick = () => $('settings').classList.add('show');
+$('sClose').onclick = () => $('settings').classList.remove('show');
+$('settings').onclick = e => { if (e.target.id === 'settings') $('settings').classList.remove('show'); };
+
+// wake lock
+let wakeLock = null;
+async function requestWakeLock() { try { if ('wakeLock' in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.onrelease = () => wakeLock = null; } } catch (e) {} }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') {
+    if (stream && (!track || track.readyState === 'ended')) startCamera().catch(() => {});
+    requestWakeLock();
+  } else {
+    if (bursting) stopBurst();
+    if (recorder) stopRec();
+  }
+});
+
+// ---------- thumb / count ----------
+let total = 0;
+function setThumb(t) { $('thumb').style.backgroundImage = t ? `url(${t})` : ''; }
+function bumpCount(n) { total += n; const b = $('countBadge'); b.textContent = total > 9999 ? '9999+' : total; b.style.display = total ? 'flex' : 'none'; }
+
+// ---------- gallery ----------
+let items = [], selMode = false, sel = new Set();
+async function openGallery() {
+  $('gallery').classList.add('show');
+  items = await listThumbs();
+  selMode = false; sel.clear();
+  renderGallery();
+  storageInfo();
+}
+async function storageInfo() {
+  let s = `${items.length}件`;
+  try { const e = await navigator.storage.estimate(); s += `・使用 ${fmtBytes(e.usage || 0)} / 空き約 ${fmtBytes((e.quota || 0) - (e.usage || 0))}`; } catch (e) {}
+  $('ginfo').textContent = s;
+}
+function renderGallery() {
+  const g = $('grid2'); g.innerHTML = '';
+  if (!items.length) { g.innerHTML = '<div class="empty">まだ写真がありません</div>'; }
+  const frag = document.createDocumentFragment();
+  items.forEach((it, i) => {
+    const d = document.createElement('div');
+    d.className = 'cell' + (sel.has(it.id) ? ' sel' : '');
+    d.style.backgroundImage = `url(${it.thumb})`;
+    d.dataset.i = i;
+    if (it.video) d.innerHTML = `<span class="dur">▶ ${it.dur ? Math.floor(it.dur / 60) + ':' + String(Math.round(it.dur % 60)).padStart(2, '0') : ''}</span>`;
+    frag.appendChild(d);
+  });
+  g.appendChild(frag);
+  $('gSelMode').textContent = selMode ? 'キャンセル' : '選択';
+  $('gSelMode').classList.toggle('on', selMode);
+  $('gSelAll').style.display = selMode ? '' : 'none';
+  $('gSelAll').textContent = sel.size === items.length && items.length ? '選択解除' : 'すべて選択';
+  const n = sel.size;
+  $('gShare').textContent = selMode ? `共有 / 写真に保存（${n}）` : 'すべて共有 / 保存';
+  $('gZip').textContent = selMode ? `zipでDL（${n}）` : 'すべてzipでDL';
+  $('gDel').style.display = selMode ? '' : 'none';
+  $('gDel').textContent = `削除（${n}）`;
+  const dis = selMode ? !n : !items.length;
+  ['gShare', 'gZip', 'gDel'].forEach(id => $(id).disabled = dis);
+}
+$('grid2').addEventListener('click', e => {
+  const c = e.target.closest('.cell'); if (!c) return;
+  const i = +c.dataset.i, id = items[i].id;
+  if (selMode) { sel.has(id) ? sel.delete(id) : sel.add(id); c.classList.toggle('sel', sel.has(id)); renderGalleryBar(); }
+  else openViewer(i);
+});
+function renderGalleryBar() {
+  const n = sel.size;
+  $('gShare').textContent = `共有 / 写真に保存（${n}）`;
+  $('gZip').textContent = `zipでDL（${n}）`;
+  $('gDel').textContent = `削除（${n}）`;
+  $('gSelAll').textContent = sel.size === items.length ? '選択解除' : 'すべて選択';
+  ['gShare', 'gZip', 'gDel'].forEach(id => $(id).disabled = !n);
+}
+$('thumb').onclick = openGallery;
+$('gClose').onclick = () => $('gallery').classList.remove('show');
+$('gSelMode').onclick = () => { selMode = !selMode; sel.clear(); renderGallery(); };
+$('gSelAll').onclick = () => { if (sel.size === items.length) sel.clear(); else items.forEach(it => sel.add(it.id)); renderGallery(); };
+const targetIds = () => selMode ? items.filter(it => sel.has(it.id)).map(it => it.id) : items.map(it => it.id);
+
+$('gDel').onclick = async () => {
+  const ids = targetIds(); if (!ids.length) return;
+  if (!confirm(`${ids.length}件を削除しますか？元に戻せません。`)) return;
+  await delMedia(ids);
+  await refreshAfterChange();
+  selMode = false; sel.clear(); renderGallery(); storageInfo();
+};
+async function refreshAfterChange() {
+  items = await listThumbs();
+  total = items.length; bumpCount(0);
+  setThumb(items[0] && items[0].thumb);
+}
+
+// share (Web Share API with files → iOS "画像を保存")
+async function shareIds(ids) {
+  const files = [];
+  for (const id of ids) { const m = await getMedia(id); if (m) files.push(new File([m.blob], fileName(m), { type: m.type })); }
+  if (!files.length) return;
+  if (navigator.canShare && navigator.canShare({ files })) {
+    // share in chunks to avoid limits
+    const CH = 30;
+    for (let i = 0; i < files.length; i += CH) {
+      const part = files.slice(i, i + CH);
+      try { await navigator.share({ files: part }); }
+      catch (e) { if (e.name === 'AbortError') return; toast('共有できませんでした。zipでDLを試してください', 3000); return; }
+      if (i + CH < files.length && !confirm(`続きの ${Math.min(CH, files.length - i - CH)}件 も共有しますか？`)) return;
+    }
+  } else {
+    if (files.length > 1) { toast('共有に未対応のブラウザのため、zipでダウンロードします'); await zipIds(ids); return; }
+    download(files[0], files[0].name);
+  }
+}
+$('gShare').onclick = () => shareIds(targetIds());
+$('gZip').onclick = () => zipIds(targetIds());
+
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+
+// minimal ZIP (store, no compression — JPEG is already compressed)
+const crcTable = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = crcTable[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function dosTime(d) { return { time: (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), date: ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate() }; }
+async function zipIds(ids) {
+  if (!ids.length) return;
+  toast(`zipを作成中… (${ids.length}件)`, 60000);
+  const parts = [], central = []; let offset = 0;
+  const enc = new TextEncoder(); const used = new Set();
+  for (const id of ids) {
+    const m = await getMedia(id); if (!m) continue;
+    const data = new Uint8Array(await m.blob.arrayBuffer());
+    let nm = fileName(m), k = 1; while (used.has(nm)) nm = fileName(m, '_' + (k++)); used.add(nm);
+    const name = enc.encode(nm);
+    const crc = crc32(data); const { time, date } = dosTime(new Date(m.time));
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, time, true); lh.setUint16(12, date, true); lh.setUint32(14, crc, true);
+    lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, name.length, true); lh.setUint16(28, 0, true);
+    parts.push(lh.buffer, name, data);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+    ch.setUint16(12, time, true); ch.setUint16(14, date, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, name.length, true);
+    ch.setUint16(30, 0, true); ch.setUint16(32, 0, true); ch.setUint16(34, 0, true); ch.setUint16(36, 0, true); ch.setUint32(38, 0, true);
+    ch.setUint32(42, offset, true);
+    central.push(ch.buffer, name);
+    offset += 30 + name.length + data.length;
+  }
+  const cdSize = central.reduce((s, p) => s + (p.byteLength || p.length), 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, central.length / 2, true); end.setUint16(10, central.length / 2, true);
+  end.setUint32(12, cdSize, true); end.setUint32(16, offset, true);
+  const blob = new Blob([...parts, ...central, end.buffer], { type: 'application/zip' });
+  download(blob, `silentcam_${fmtTime(Date.now())}.zip`);
+  toast('zipをダウンロードしました');
+}
+
+// ---------- viewer ----------
+let vi = 0, vUrl = null;
+async function openViewer(i) {
+  vi = i; $('viewer').classList.add('show');
+  const it = items[i];
+  const m = await getMedia(it.id);
+  if (vUrl) URL.revokeObjectURL(vUrl);
+  vUrl = URL.createObjectURL(m.blob);
+  const body = $('vbody'); body.innerHTML = '';
+  let el;
+  if (m.type.startsWith('video')) { el = document.createElement('video'); el.controls = true; el.playsInline = true; el.src = vUrl; }
+  else { el = document.createElement('img'); el.src = vUrl; }
+  body.appendChild(el);
+  const d = new Date(m.time);
+  $('vMeta').textContent = `${i + 1} / ${items.length}　${d.toLocaleString('ja-JP')}　${m.w || ''}×${m.h || ''}　${fmtBytes(m.blob.size)}`;
+}
+function closeViewer() { $('viewer').classList.remove('show'); $('vbody').innerHTML = ''; if (vUrl) { URL.revokeObjectURL(vUrl); vUrl = null; } }
+$('vClose').onclick = closeViewer;
+$('vPrev').onclick = () => { if (vi > 0) openViewer(vi - 1); };
+$('vNext').onclick = () => { if (vi < items.length - 1) openViewer(vi + 1); };
+$('vShare').onclick = () => shareIds([items[vi].id]);
+$('vDl').onclick = async () => { const m = await getMedia(items[vi].id); download(m.blob, fileName(m)); };
+$('vDel').onclick = async () => {
+  if (!confirm('この写真を削除しますか？')) return;
+  await delMedia([items[vi].id]);
+  await refreshAfterChange(); renderGallery(); storageInfo();
+  if (!items.length) closeViewer(); else openViewer(Math.min(vi, items.length - 1));
+};
+// swipe in viewer
+let sx = null;
+$('vbody').addEventListener('touchstart', e => { sx = e.touches.length === 1 ? e.touches[0].clientX : null; }, { passive: true });
+$('vbody').addEventListener('touchend', e => {
+  if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
+  if (Math.abs(dx) > 60) (dx < 0 ? $('vNext') : $('vPrev')).click();
+});
+
+// ---------- boot ----------
+$('btnStart').onclick = async () => {
+  $('startErr').textContent = '';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $('startErr').textContent = 'このブラウザ／ページではカメラを使えません。https のページで開いてください。'; return;
+  }
+  try { await startCamera(); localStorage.setItem(LS + '.started', '1'); }
+  catch (e) {
+    $('startErr').textContent = e.name === 'NotAllowedError' ? 'カメラの使用が許可されていません。ブラウザの設定でカメラを許可してください。' : 'カメラを起動できませんでした：' + (e.message || e.name);
+  }
+};
+(async () => {
+  updTop(); setMode('photo');
+  try {
+    await openDB();
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    total = await countMedia(); bumpCount(0);
+    const t = await listThumbsFirst(); setThumb(t);
+  } catch (e) { toast('保存領域を使えません（プライベートモード？）', 4000); }
+  // auto start if previously granted
+  try {
+    const p = navigator.permissions && await navigator.permissions.query({ name: 'camera' });
+    if (p && p.state === 'granted') $('btnStart').click();
+  } catch (e) {}
+})();
+function listThumbsFirst() {
+  return new Promise(res => {
+    const r = db.transaction('thumbs').objectStore('thumbs').openCursor(null, 'prev');
+    r.onsuccess = () => res(r.result ? r.result.value.thumb : null);
+    r.onerror = () => res(null);
+  });
+}
+})();
+</script>
+</body>
+</html>
